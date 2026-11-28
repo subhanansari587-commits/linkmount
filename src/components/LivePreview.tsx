@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import IconRenderer from './IconRenderer';
+import { useAlignedLabelWidth } from '@/lib/useAlignedLabelWidth';
 import { IPaymentInfo, IGalleryItem } from '@/models/Tenant';
 
 export interface PreviewLink {
@@ -69,6 +70,11 @@ export default function LivePreview({
     .filter((l) => l.enabled !== false && l.label)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
 
+  const labelsKey = activeLinks.length
+    ? `${viewMode}:${activeLinks.map((l) => l.label).join('\0')}`
+    : '';
+  const { measurerRef, maxLabelWidth } = useAlignedLabelWidth(labelsKey);
+
   // Determine current preview background image based on selected view mode
   const currentBgImage =
     viewMode === 'mobile'
@@ -79,19 +85,18 @@ export default function LivePreview({
 
   const bgStyle: React.CSSProperties = isImageBg
     ? {
-        backgroundImage: `url(${currentBgImage})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        backgroundColor: theme.bgColor || '#0f172a',
-      }
+      backgroundImage: `url(${currentBgImage})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+      backgroundColor: theme.bgColor || '#0f172a',
+    }
     : theme.bgType === 'gradient'
-    ? {
-        background: `linear-gradient(180deg, ${theme.bgColor || '#0f172a'} 0%, ${
-          theme.bgColor2 || '#1e293b'
-        } 100%)`,
+      ? {
+        background: `linear-gradient(180deg, ${theme.bgColor || '#0f172a'} 0%, ${theme.bgColor2 || '#1e293b'
+          } 100%)`,
       }
-    : {
+      : {
         backgroundColor: theme.bgColor || '#0f172a',
       };
 
@@ -138,18 +143,18 @@ export default function LivePreview({
 
   const hasPaymentInfo = Boolean(
     paymentInfo?.gpay ||
-      paymentInfo?.paytm ||
-      paymentInfo?.phonepe ||
-      paymentInfo?.upiId
+    paymentInfo?.paytm ||
+    paymentInfo?.phonepe ||
+    paymentInfo?.upiId
   );
 
   const hasCompanyProfile = Boolean(
     companyName ||
-      companyAddress ||
-      companyBio ||
-      natureOfBusiness ||
-      paymentInfo?.bankName ||
-      paymentInfo?.accountNumber
+    companyAddress ||
+    companyBio ||
+    natureOfBusiness ||
+    paymentInfo?.bankName ||
+    paymentInfo?.accountNumber
   );
 
   const renderCardContent = (isMobileView: boolean) => (
@@ -284,7 +289,22 @@ export default function LivePreview({
       </div>
 
       {/* Links Stack */}
-      <div className="w-full mt-4 space-y-2 flex-1 flex flex-col">
+      <div className="relative w-full mt-4 gap-2 flex-1 flex flex-col">
+        {activeLinks.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none invisible absolute inset-0 overflow-hidden -z-10"
+          >
+            <div
+              ref={measurerRef}
+              className="w-fit flex flex-col items-start whitespace-nowrap text-xs font-semibold"
+            >
+              {activeLinks.map((link, idx) => (
+                <span key={link._id || idx}>{link.label}</span>
+              ))}
+            </div>
+          </div>
+        )}
         {activeLinks.length === 0 ? (
           <div
             className="w-full py-6 text-center text-xs opacity-60 border border-dashed rounded-xl flex items-center justify-center"
@@ -304,17 +324,25 @@ export default function LivePreview({
                 theme.radius
               )}`}
             >
-              <IconRenderer
-                icon={link.icon}
-                size={16}
-                color={
-                  theme.buttonStyle === 'filled'
-                    ? theme.buttonTextColor || '#0f172a'
-                    : theme.textColor || '#ffffff'
-                }
-                className="shrink-0"
-              />
-              <span className="flex-1 text-center truncate">{link.label}</span>
+              <span className="w-4 h-4 flex items-center justify-center shrink-0">
+                <IconRenderer
+                  icon={link.icon}
+                  size={16}
+                  color={
+                    theme.buttonStyle === 'filled'
+                      ? theme.buttonTextColor || '#0f172a'
+                      : theme.textColor || '#ffffff'
+                  }
+                />
+              </span>
+              <span className="flex-1 min-w-0 flex justify-center">
+                <span
+                  className="text-left truncate max-w-full"
+                  style={maxLabelWidth > 0 ? { width: `${maxLabelWidth}px` } : undefined}
+                >
+                  {link.label}
+                </span>
+              </span>
               <span className="w-4 shrink-0" />
             </div>
           ))
@@ -475,7 +503,7 @@ export default function LivePreview({
         className="mt-5 text-[9px] opacity-50 font-medium tracking-widest uppercase drop-shadow"
         style={{ color: theme.textColor || '#ffffff' }}
       >
-        LinkMount
+        Powered by F2Fintech
       </div>
     </div>
   );
@@ -493,22 +521,20 @@ export default function LivePreview({
           <button
             type="button"
             onClick={() => setViewMode('mobile')}
-            className={`px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1 ${
-              viewMode === 'mobile'
+            className={`px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1 ${viewMode === 'mobile'
                 ? 'bg-white text-slate-900 font-bold shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
-            }`}
+              }`}
           >
             <span>📱 Mobile</span>
           </button>
           <button
             type="button"
             onClick={() => setViewMode('desktop')}
-            className={`px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1 ${
-              viewMode === 'desktop'
+            className={`px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1 ${viewMode === 'desktop'
                 ? 'bg-white text-slate-900 font-bold shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
-            }`}
+              }`}
           >
             <span>💻 Website</span>
           </button>

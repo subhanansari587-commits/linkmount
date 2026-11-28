@@ -7,6 +7,7 @@ import ExchangeContactModal from './ExchangeContactModal';
 import QrViewModal from './QrViewModal';
 import GalleryModal from './GalleryModal';
 import { downloadVCard } from '@/lib/vcard';
+import { useAlignedLabelWidth } from '@/lib/useAlignedLabelWidth';
 import { IGalleryItem, IPaymentInfo } from '@/models/Tenant';
 
 export interface PublicLink {
@@ -104,7 +105,7 @@ export default function LinkPageView({
             headers: { 'Content-Type': 'application/json' },
             body: payload,
             keepalive: true,
-          }).catch(() => {});
+          }).catch(() => { });
         }
       } catch (err) {
         console.error('Failed to send view beacon:', err);
@@ -160,9 +161,8 @@ export default function LinkPageView({
 
   const handleShareOnWhatsApp = () => {
     const currentUrl = pageUrl || (typeof window !== 'undefined' ? window.location.href : '');
-    const shareMessage = `*${titleText}*${designation ? ` (${designation})` : ''}${
-      companyName ? ` - ${companyName}` : ''
-    }\n${bio ? `${bio}\n` : ''}\nConnect with me: ${currentUrl}`;
+    const shareMessage = `*${titleText}*${designation ? ` (${designation})` : ''}${companyName ? ` - ${companyName}` : ''
+      }\n${bio ? `${bio}\n` : ''}\nConnect with me: ${currentUrl}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`, '_blank');
   };
 
@@ -189,7 +189,7 @@ export default function LinkPageView({
           headers: { 'Content-Type': 'application/json' },
           body: payload,
           keepalive: true,
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch (err) {
       console.error('Failed to send click beacon:', err);
@@ -205,13 +205,12 @@ export default function LinkPageView({
   const bgFallbackStyle: React.CSSProperties =
     theme.bgType === 'gradient'
       ? {
-          background: `linear-gradient(180deg, ${theme.bgColor || '#0f172a'} 0%, ${
-            theme.bgColor2 || '#1e293b'
+        background: `linear-gradient(180deg, ${theme.bgColor || '#0f172a'} 0%, ${theme.bgColor2 || '#1e293b'
           } 100%)`,
-        }
+      }
       : {
-          backgroundColor: theme.bgColor || '#0f172a',
-        };
+        backgroundColor: theme.bgColor || '#0f172a',
+      };
 
   const getRadiusClass = (radius: string) => {
     switch (radius) {
@@ -256,20 +255,23 @@ export default function LinkPageView({
     .filter((l) => l.enabled !== false && l.label && l.url)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
 
+  const labelsKey = activeLinks.map((l) => l.label).join('\0');
+  const { measurerRef, maxLabelWidth } = useAlignedLabelWidth(labelsKey);
+
   const hasPaymentInfo = Boolean(
     paymentInfo?.gpay ||
-      paymentInfo?.paytm ||
-      paymentInfo?.phonepe ||
-      paymentInfo?.upiId
+    paymentInfo?.paytm ||
+    paymentInfo?.phonepe ||
+    paymentInfo?.upiId
   );
 
   const hasCompanyProfile = Boolean(
     companyName ||
-      companyAddress ||
-      companyBio ||
-      natureOfBusiness ||
-      paymentInfo?.bankName ||
-      paymentInfo?.accountNumber
+    companyAddress ||
+    companyBio ||
+    natureOfBusiness ||
+    paymentInfo?.bankName ||
+    paymentInfo?.accountNumber
   );
 
   return (
@@ -321,9 +323,8 @@ export default function LinkPageView({
           {/* Mobile Background Image (phones: < md) */}
           {mobileBg && (
             <div
-              className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-300 ${
-                desktopBg !== mobileBg ? 'block md:hidden' : 'block'
-              }`}
+              className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-300 ${desktopBg !== mobileBg ? 'block md:hidden' : 'block'
+                }`}
               style={{ backgroundImage: `url(${mobileBg})` }}
             />
           )}
@@ -331,9 +332,8 @@ export default function LinkPageView({
           {/* Desktop/Website Background Image (tablets & laptops: >= md) */}
           {desktopBg && (
             <div
-              className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-300 ${
-                desktopBg !== mobileBg ? 'hidden md:block' : 'block'
-              }`}
+              className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-300 ${desktopBg !== mobileBg ? 'hidden md:block' : 'block'
+                }`}
               style={{ backgroundImage: `url(${desktopBg})` }}
             />
           )}
@@ -473,7 +473,22 @@ export default function LinkPageView({
         </div>
 
         {/* Links Stack */}
-        <div className="w-full mt-7 space-y-3 flex-1 flex flex-col">
+        <div className="relative w-full mt-7 gap-3 flex-1 flex flex-col">
+          {activeLinks.length > 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none invisible absolute inset-0 overflow-hidden -z-10"
+            >
+              <div
+                ref={measurerRef}
+                className="w-fit flex flex-col items-start whitespace-nowrap text-sm sm:text-base font-semibold"
+              >
+                {activeLinks.map((link) => (
+                  <span key={link._id}>{link.label}</span>
+                ))}
+              </div>
+            </div>
+          )}
           {activeLinks.length === 0 ? (
             <div
               className="w-full py-10 text-center text-xs opacity-60 border border-dashed rounded-2xl flex items-center justify-center"
@@ -500,17 +515,26 @@ export default function LinkPageView({
                     theme.radius
                   )}`}
                 >
-                  <IconRenderer
-                    icon={link.icon}
-                    size={22}
-                    color={
-                      theme.buttonStyle === 'filled'
-                        ? theme.buttonTextColor || '#0f172a'
-                        : theme.textColor || '#ffffff'
-                    }
-                    className="transition-transform duration-200 group-hover:scale-110 shrink-0"
-                  />
-                  <span className="flex-1 text-center truncate">{link.label}</span>
+                  <span className="w-[22px] h-[22px] flex items-center justify-center shrink-0">
+                    <IconRenderer
+                      icon={link.icon}
+                      size={22}
+                      color={
+                        theme.buttonStyle === 'filled'
+                          ? theme.buttonTextColor || '#0f172a'
+                          : theme.textColor || '#ffffff'
+                      }
+                      className="transition-transform duration-200 group-hover:scale-110"
+                    />
+                  </span>
+                  <span className="flex-1 min-w-0 flex justify-center">
+                    <span
+                      className="text-left truncate max-w-full"
+                      style={maxLabelWidth > 0 ? { width: `${maxLabelWidth}px` } : undefined}
+                    >
+                      {link.label}
+                    </span>
+                  </span>
                   <span className="w-[22px] shrink-0" />
                 </a>
               );
@@ -658,9 +682,8 @@ export default function LinkPageView({
                     <button
                       type="button"
                       onClick={() => {
-                        const bankText = `${paymentInfo?.bankName || ''}\nA/C: ${
-                          paymentInfo?.accountNumber || ''
-                        }\nIFSC: ${paymentInfo?.ifscCode || ''}`.trim();
+                        const bankText = `${paymentInfo?.bankName || ''}\nA/C: ${paymentInfo?.accountNumber || ''
+                          }\nIFSC: ${paymentInfo?.ifscCode || ''}`.trim();
                         copyText(bankText, 'bank');
                       }}
                       className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
@@ -769,7 +792,7 @@ export default function LinkPageView({
           className="text-[11px] font-semibold tracking-widest uppercase opacity-45 hover:opacity-80 transition-opacity drop-shadow"
           style={{ color: theme.textColor || '#ffffff' }}
         >
-          Powered by LinkMount
+          Powered by F2Fintech
         </span>
       </footer>
 
