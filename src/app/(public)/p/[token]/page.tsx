@@ -18,7 +18,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     await connectDB();
     const tenant = await Tenant.findOne({ token }).lean();
 
-    if (!tenant || !tenant.isActive) {
+    const isExpired = Boolean(
+      tenant?.expiresAt && new Date(tenant.expiresAt) < new Date()
+    );
+    if (
+      !tenant ||
+      !tenant.isActive ||
+      tenant.billingStatus === 'pending_payment' ||
+      isExpired
+    ) {
       return {
         title: 'Link Expired or Not Found',
         robots: { index: false, follow: false },
@@ -27,13 +35,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const title = tenant.displayName || tenant.name || 'Profile Links';
     return {
-      title: `${title} | LinkMount`,
-      description: tenant.bio || 'Personal link directory',
+      title: `${title} | High Profile Cards`,
+      description: tenant.bio || 'Digital profile & company directory',
       robots: { index: false, follow: false },
     };
   } catch {
     return {
-      title: 'Links | LinkMount',
+      title: 'Profile | High Profile Cards',
       robots: { index: false, follow: false },
     };
   }
@@ -50,8 +58,8 @@ export default async function PublicTenantPage({ params }: PageProps) {
     redirect('/unauthorized');
   }
 
-  // Tenant inactive -> redirect to /link-expired
-  if (!tenant.isActive) {
+  // Tenant inactive or pending payment -> redirect to /link-expired
+  if (!tenant.isActive || tenant.billingStatus === 'pending_payment') {
     redirect('/link-expired');
   }
 

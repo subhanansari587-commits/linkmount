@@ -15,8 +15,12 @@ export async function GET(
 
     await connectDB();
     const tenant = await Tenant.findOne({ token, isActive: true }).lean();
-    if (!tenant) {
+    if (!tenant || tenant.billingStatus === 'pending_payment') {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+    }
+
+    if (tenant.expiresAt && new Date(tenant.expiresAt) < new Date()) {
+      return NextResponse.json({ error: 'Profile expired' }, { status: 410 });
     }
 
     // Extract primary phone and email from links if available

@@ -43,7 +43,8 @@ export default function AdminNavbar({
 
   const navLinks = [
     { href: '/admin', label: 'Dashboard', icon: Link01Icon },
-    { href: '/admin/settings', label: 'Settings', icon: Settings01Icon },
+    { href: '/admin/users', label: 'Users & Free Access', icon: QrCode01Icon },
+    { href: '/admin/settings', label: 'Settings & Pricing', icon: Settings01Icon },
   ];
 
   return (
@@ -120,6 +121,30 @@ export default function AdminNavbar({
           </button>
         </div>
       </div>
+
+      {/* Mobile Nav */}
+      <nav className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+        {navLinks.map((link) => {
+          const isActive =
+            link.href === '/admin'
+              ? pathname === '/admin'
+              : pathname.startsWith(link.href);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                isActive
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <HugeiconsIcon icon={link.icon} size={14} />
+              <span>{link.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

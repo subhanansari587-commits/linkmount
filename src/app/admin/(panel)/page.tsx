@@ -27,6 +27,7 @@ interface TenantItem {
   avatarPath?: string;
   token: string;
   isActive: boolean;
+  billingStatus?: 'free' | 'paid' | 'pending_payment';
   expiresAt?: string | null;
   views: number;
   leads?: any[];
@@ -344,8 +345,12 @@ export default function AdminDashboardPage() {
                     </div>
 
                     {/* Status Badge */}
-                    <div>
-                      {isExpired ? (
+                    <div className="flex flex-col items-end gap-1">
+                      {tenant.billingStatus === 'pending_payment' ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          Payment Pending
+                        </span>
+                      ) : isExpired ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                           Expired
                         </span>
@@ -357,6 +362,11 @@ export default function AdminDashboardPage() {
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
                           Disabled
+                        </span>
+                      )}
+                      {tenant.billingStatus === 'paid' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          Paid
                         </span>
                       )}
                     </div>
@@ -427,6 +437,12 @@ export default function AdminDashboardPage() {
                           </span>
                         )}
                       </div>
+                      {tenant.expiresAt && (
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {isExpired ? 'Expired' : 'Expires'}{' '}
+                          {new Date(tenant.expiresAt).toLocaleDateString()}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

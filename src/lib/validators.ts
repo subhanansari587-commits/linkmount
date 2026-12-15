@@ -242,6 +242,8 @@ export const tenantCreateSchema = z.object({
   qrLogoPath: z.string().optional().default(''),
   isActive: z.boolean().optional().default(true),
   expiresAt: z.string().nullable().optional(),
+  ownerId: z.string().nullable().optional(),
+  billingStatus: z.enum(['free', 'paid', 'pending_payment']).optional(),
 });
 
 export const tenantUpdateSchema = z.object({
@@ -266,11 +268,78 @@ export const tenantUpdateSchema = z.object({
   qrLogoPath: z.string().optional().default(''),
   isActive: z.boolean().optional().default(true),
   expiresAt: z.string().nullable().optional(),
+  ownerId: z.string().nullable().optional(),
+  billingStatus: z.enum(['free', 'paid', 'pending_payment']).optional(),
 });
 
 export const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(1, 'Password is required'),
+});
+
+export const sendOtpSchema = z.object({
+  email: z.string().email('Please enter a valid email address'),
+});
+
+export const verifyOtpSchema = z.object({
+  email: z.string().email('Valid email address is required'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Please enter the 6-digit verification code'),
+  name: z.string().max(100).optional().default(''),
+  phone: z.string().max(30).optional().default(''),
+  userType: z.string().max(50).optional().default('external'),
+});
+
+export const userRegisterSchema = z.object({
+  name: z.string().min(2, 'Full name is required').max(100),
+  email: z.string().email('Valid email address is required'),
+  phone: z.string().max(30).optional().default(''),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  userType: z.string().max(50).optional().default('external'),
+});
+
+export const adminCreateUserSchema = z.object({
+  name: z.string().min(2, 'Name is required').max(100),
+  email: z.string().email('Valid email address is required'),
+  phone: z.string().max(30).optional().default(''),
+  password: z
+    .string()
+    .optional()
+    .default('')
+    .refine((v) => !v || v.length >= 6, 'Password must be at least 6 characters'),
+  userType: z.string().min(1, 'User type is required').max(50),
+  accessOverride: z.enum(['default', 'free', 'paid']).optional().default('free'),
+  isActive: z.boolean().optional().default(true),
+  notes: z.string().max(300).optional().default(''),
+});
+
+export const adminUpdateUserSchema = z.object({
+  name: z.string().min(2, 'Name is required').max(100).optional(),
+  phone: z.string().max(30).optional(),
+  userType: z.string().min(1).max(50).optional(),
+  accessOverride: z.enum(['default', 'free', 'paid']).optional(),
+  isActive: z.boolean().optional(),
+  notes: z.string().max(300).optional(),
+  newPassword: z.string().min(6, 'Password must be at least 6 characters').optional(),
+});
+
+export const pricingRuleSchema = z.object({
+  key: z
+    .string()
+    .min(1, 'Rule key is required')
+    .max(40)
+    .regex(/^[a-z0-9_-]+$/i, 'Key must contain only letters, numbers, - or _')
+    .transform((v) => v.toLowerCase().trim()),
+  label: z.string().min(1, 'Label is required').max(80),
+  description: z.string().max(250).optional().default(''),
+  accessMode: z.enum(['free', 'paid', 'disabled']),
+  priceInr: z.number().min(0).max(1000000),
+  billingCycle: z.enum(['one_time', 'monthly', 'yearly']).default('yearly'),
+  validityDays: z.number().int().positive().nullable().optional().default(null),
+  allowSelfSignup: z.boolean().default(false),
+  maxProfiles: z.number().int().min(1).max(100).default(1),
 });
 
 export const changePasswordSchema = z.object({
@@ -281,6 +350,7 @@ export const changePasswordSchema = z.object({
 export const settingsSchema = z.object({
   siteName: z.string().min(1, 'Site name is required').max(100),
   defaultQrLogoPath: z.string().optional().default(''),
+  pricingRules: z.array(pricingRuleSchema).optional(),
 });
 
 export function sanitizeText(text: string): string {

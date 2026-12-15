@@ -1,12 +1,24 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import connectDB from '@/lib/db';
+import User from '@/models/User';
 import TenantForm from '@/components/TenantForm';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: 'Create New Link Page | Admin | LinkMount',
+  title: 'Create New Link Page | Admin | High Profile Cards',
 };
 
-export default function NewTenantPage() {
+export default async function NewTenantPage() {
+  await connectDB();
+  const users = await User.find()
+    .select('name email userType')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const serializedOwners = JSON.parse(JSON.stringify(users));
+
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
       <div>
@@ -18,7 +30,7 @@ export default function NewTenantPage() {
         </p>
       </div>
 
-      <TenantForm isEditing={false} />
+      <TenantForm isEditing={false} mode="admin" owners={serializedOwners} />
     </div>
   );
 }

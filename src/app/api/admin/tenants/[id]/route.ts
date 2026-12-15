@@ -116,6 +116,13 @@ export async function PUT(
     if (data.leads !== undefined) {
       tenant.leads = data.leads;
     }
+    if (data.ownerId !== undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      tenant.ownerId = (data.ownerId || null) as any;
+    }
+    if (data.billingStatus !== undefined) {
+      tenant.billingStatus = data.billingStatus;
+    }
     tenant.isActive = data.isActive ?? tenant.isActive;
     tenant.expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
     tenant.theme = data.theme || tenant.theme;

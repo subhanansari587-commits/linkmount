@@ -23,9 +23,21 @@ import LivePreview from './LivePreview';
 import ConfirmModal from './ConfirmModal';
 import IconRenderer from './IconRenderer';
 
+export interface OwnerOption {
+  _id: string;
+  name: string;
+  email: string;
+  userType: string;
+}
+
 interface TenantFormProps {
   initialData?: any;
   isEditing?: boolean;
+  mode?: 'admin' | 'user';
+  apiBase?: string;
+  uploadUrl?: string;
+  dashboardPath?: string;
+  owners?: OwnerOption[];
 }
 
 const DEFAULT_THEME: ITheme = {
@@ -41,7 +53,15 @@ const DEFAULT_THEME: ITheme = {
   radius: 'full',
 };
 
-export default function TenantForm({ initialData, isEditing = false }: TenantFormProps) {
+export default function TenantForm({
+  initialData,
+  isEditing = false,
+  mode = 'admin',
+  apiBase = '/api/admin/tenants',
+  uploadUrl = '/api/admin/upload',
+  dashboardPath = '/admin',
+  owners = [],
+}: TenantFormProps) {
   const router = useRouter();
 
   // Basic Info state
@@ -79,7 +99,11 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
   // Leads / Exchange Contact Submissions
   const [leads, setLeads] = useState<ILead[]>(initialData?.leads || []);
 
-  // Status and Expiry state
+  // Status, Billing and Ownership state
+  const [ownerId, setOwnerId] = useState<string>(initialData?.ownerId || '');
+  const [billingStatus, setBillingStatus] = useState<'free' | 'paid' | 'pending_payment'>(
+    initialData?.billingStatus || 'free'
+  );
   const [isActive, setIsActive] = useState(initialData?.isActive ?? true);
   const [expiresAt, setExpiresAt] = useState<string>(() => {
     if (initialData?.expiresAt) {
@@ -166,6 +190,12 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
       qrLogoPath,
       isActive,
       expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+      ...(mode === 'admin'
+        ? {
+            ownerId: ownerId || null,
+            billingStatus,
+          }
+        : {}),
     }),
     [
       name,
@@ -195,6 +225,9 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
       qrLogoPath,
       isActive,
       expiresAt,
+      ownerId,
+      billingStatus,
+      mode,
     ]
   );
 
@@ -232,7 +265,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
         setAutoSaveStatus('saving');
-        const res = await fetch(`/api/admin/tenants/${initialData._id}`, {
+        const res = await fetch(`${apiBase}/${initialData._id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: currentPayloadStr,
@@ -295,6 +328,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
     expiresAt,
     isEditing,
     initialData?._id,
+    apiBase,
     getPayload,
   ]);
 
@@ -317,7 +351,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
     }
 
     try {
-      const res = await fetch('/api/admin/upload', {
+      const res = await fetch(uploadUrl, {
         method: 'POST',
         body: formData,
       });
@@ -362,7 +396,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
         formData.append('file', file);
         formData.append('type', 'gallery');
 
-        const res = await fetch('/api/admin/upload', {
+        const res = await fetch(uploadUrl, {
           method: 'POST',
           body: formData,
         });
@@ -444,8 +478,8 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
 
     try {
       const url = isEditing
-        ? `/api/admin/tenants/${initialData?._id}`
-        : '/api/admin/tenants';
+        ? `${apiBase}/${initialData?._id}`
+        : apiBase;
       const method = isEditing ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -464,7 +498,10 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
 
       if (isEditing) {
         toast.success('Changes saved successfully! Redirecting...');
-        router.push('/admin');
+        router.push(dashboardPath);
+      } else if (data.requiresPayment && data.tenant?._id) {
+        toast.info('Profile draft saved! Complete payment to activate your card.');
+        router.push(`/dashboard/profiles/${data.tenant._id}?pay=1`);
       } else {
         toast.success('Digital business card created successfully!');
         setCreatedTenantData(data.tenant);
@@ -481,7 +518,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
     if (!initialData?._id) return;
     setIsRegeneratingToken(true);
     try {
-      const res = await fetch(`/api/admin/tenants/${initialData._id}/regenerate-token`, {
+      const res = await fetch(`${apiBase}/${initialData._id}/regenerate-token`, {
         method: 'POST',
       });
       const data = await res.json();
@@ -498,7 +535,9 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
     }
   };
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+  const baseUrl =
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://high-profile.f2fintech.com');
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -1164,7 +1203,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
           {/* TAB 5: Theme & Design */}
           {activeTab === 'theme' && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs animate-in fade-in duration-150">
-              <ThemeEditor theme={theme} onChange={setTheme} />
+              <ThemeEditor theme={theme} onChange={setTheme} uploadUrl={uploadUrl} />
             </div>
           )}
 
@@ -1179,6 +1218,8 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
                 color={qrColor}
                 logoPath={qrLogoPath}
                 isNew={!isEditing}
+                apiBase={apiBase}
+                uploadUrl={uploadUrl}
                 onColorChange={setQrColor}
                 onLogoChange={setQrLogoPath}
                 onRegenerated={(newQr) => setQrState(newQr as any)}
@@ -1188,52 +1229,106 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-4">
                 <h3 className="text-base font-semibold text-slate-900">Status & Availability</h3>
 
-                {/* Active Toggle */}
-                <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">Card Active</p>
-                    <p className="text-xs text-slate-500">
-                      When disabled, visitors will see the Link Expired page.
+                {mode === 'user' && billingStatus === 'pending_payment' ? (
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    <p className="font-bold">Payment Pending</p>
+                    <p className="mt-1">
+                      Complete Razorpay payment from your profile dashboard to activate this card publicly.
                     </p>
                   </div>
+                ) : (
+                  <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">Card Active</p>
+                      <p className="text-xs text-slate-500">
+                        When disabled, visitors will see the Link Expired page.
+                      </p>
+                    </div>
 
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isActive}
-                      onChange={(e) => setIsActive(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
-                </div>
-
-                {/* Expiry Date */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Auto-Expiry Date (Optional)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="datetime-local"
-                      value={expiresAt}
-                      onChange={(e) => setExpiresAt(e.target.value)}
-                      className="flex-1 px-3.5 py-2 text-sm rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none transition shadow-xs"
-                    />
-                    {expiresAt && (
-                      <button
-                        type="button"
-                        onClick={() => setExpiresAt('')}
-                        className="px-3 py-2 text-xs font-medium rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    )}
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isActive}
+                        onChange={(e) => setIsActive(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </label>
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    If set, the page will automatically expire and become inaccessible at this date.
-                  </p>
-                </div>
+                )}
+
+                {mode === 'admin' && (
+                  <>
+                    {/* Assign Owner User */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Assigned Creator / Customer Account
+                      </label>
+                      <select
+                        value={ownerId}
+                        onChange={(e) => setOwnerId(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none transition shadow-xs"
+                      >
+                        <option value="">Unassigned (Admin Managed Only)</option>
+                        {owners.map((o) => (
+                          <option key={o._id} value={o._id}>
+                            {o.name} ({o.email}) — {o.userType}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        If assigned, this user can view analytics, leads, and edit this profile from their Creator Dashboard.
+                      </p>
+                    </div>
+
+                    {/* Billing Status Override */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Billing Status
+                      </label>
+                      <select
+                        value={billingStatus}
+                        onChange={(e) =>
+                          setBillingStatus(
+                            e.target.value as 'free' | 'paid' | 'pending_payment'
+                          )
+                        }
+                        className="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none transition shadow-xs"
+                      >
+                        <option value="free">Free (Complimentary)</option>
+                        <option value="paid">Paid</option>
+                        <option value="pending_payment">Pending Payment</option>
+                      </select>
+                    </div>
+
+                    {/* Expiry Date */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Auto-Expiry Date (Optional)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="datetime-local"
+                          value={expiresAt}
+                          onChange={(e) => setExpiresAt(e.target.value)}
+                          className="flex-1 px-3.5 py-2 text-sm rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none transition shadow-xs"
+                        />
+                        {expiresAt && (
+                          <button
+                            type="button"
+                            onClick={() => setExpiresAt('')}
+                            className="px-3 py-2 text-xs font-medium rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        If set, the page will automatically expire and become inaccessible at this date.
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Danger Zone: Regenerate Token */}
@@ -1266,7 +1361,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
             <button
               type="button"
-              onClick={() => router.push('/admin')}
+              onClick={() => router.push(dashboardPath)}
               className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 transition cursor-pointer shadow-xs"
             >
               Cancel
@@ -1401,7 +1496,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
                 <button
                   type="button"
                   onClick={() => {
-                    window.location.href = `/api/admin/tenants/${createdTenantData._id}/qr?download=true`;
+                    window.location.href = `${apiBase}/${createdTenantData._id}/qr?download=true`;
                   }}
                   className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
                 >
@@ -1425,7 +1520,7 @@ export default function TenantForm({ initialData, isEditing = false }: TenantFor
 
               <button
                 type="button"
-                onClick={() => router.push('/admin')}
+                onClick={() => router.push(dashboardPath)}
                 className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition shadow-sm shadow-indigo-600/20 cursor-pointer"
               >
                 Go to Dashboard

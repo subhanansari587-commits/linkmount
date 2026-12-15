@@ -77,6 +77,7 @@ export default function LinkPageView({
   const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
+  const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [pageUrl, setPageUrl] = useState('');
 
@@ -277,7 +278,7 @@ export default function LinkPageView({
   return (
     <main
       className="relative min-h-screen w-full flex flex-col items-center justify-between p-5 sm:p-10 select-none transition-colors duration-300"
-      style={!hasImage ? bgFallbackStyle : { backgroundColor: theme.bgColor || '#0f172a' }}
+      style={!hasImage ? bgFallbackStyle : { backgroundColor: 'transparent' }}
     >
       {/* Top-Right Floating Share Button */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
@@ -313,13 +314,7 @@ export default function LinkPageView({
 
       {/* Background Images for Mobile & Desktop Viewports */}
       {hasImage && (
-        <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-          {/* Base background color */}
-          <div
-            className="absolute inset-0"
-            style={{ backgroundColor: theme.bgColor || '#0f172a' }}
-          />
-
+        <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none bg-transparent">
           {/* Mobile Background Image (phones: < md) */}
           {mobileBg && (
             <div
@@ -394,6 +389,23 @@ export default function LinkPageView({
           >
             {bio}
           </p>
+        )}
+
+        {/* Prominent Company Profile Quick Trigger */}
+        {hasCompanyProfile && (
+          <button
+            type="button"
+            onClick={() => setIsCompanyModalOpen(true)}
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
+            style={{
+              backgroundColor: theme.buttonColor ? `${theme.buttonColor}26` : 'rgba(255, 255, 255, 0.18)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              color: theme.textColor || '#ffffff',
+            }}
+          >
+            <IconRenderer icon="bank" size={14} />
+            <span>{companyName ? `${companyName} — Company Profile` : 'View Company Profile'}</span>
+          </button>
         )}
 
         {/* Top Action Buttons (Digital Business Card CTAs) */}
@@ -787,13 +799,28 @@ export default function LinkPageView({
       </div>
 
       {/* Discreet footer */}
-      <footer className="mt-12 text-center relative z-10">
+      <footer className="mt-12 text-center relative z-10 flex items-center justify-center gap-2 flex-wrap">
         <span
           className="text-[11px] font-semibold tracking-widest uppercase opacity-45 hover:opacity-80 transition-opacity drop-shadow"
           style={{ color: theme.textColor || '#ffffff' }}
         >
           Powered by F2Fintech
         </span>
+        <span
+          className="text-[11px] opacity-35"
+          style={{ color: theme.textColor || '#ffffff' }}
+        >
+          •
+        </span>
+        <a
+          href="/register"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[11px] font-bold tracking-wider uppercase opacity-65 hover:opacity-100 underline underline-offset-4 transition-opacity drop-shadow"
+          style={{ color: theme.textColor || '#ffffff' }}
+        >
+          Create yours
+        </a>
       </footer>
 
       {/* Share Modal Dialog */}
@@ -829,6 +856,112 @@ export default function LinkPageView({
         gallery={gallery}
         companyName={companyName || titleText}
       />
+
+      {/* Company Profile Modal */}
+      {isCompanyModalOpen && hasCompanyProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setIsCompanyModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white text-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] overflow-y-auto text-left select-text"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <div className="flex items-center gap-2">
+                  <IconRenderer icon="bank" size={20} />
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {companyName || 'Company Profile'}
+                  </h3>
+                </div>
+                {natureOfBusiness && (
+                  <p className="mt-0.5 text-xs font-semibold text-indigo-600">
+                    {natureOfBusiness}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCompanyModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-bold cursor-pointer"
+                aria-label="Close company profile"
+              >
+                ✕
+              </button>
+            </div>
+
+            {companyBio && (
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  About Company
+                </span>
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                  {companyBio}
+                </p>
+              </div>
+            )}
+
+            {companyAddress && (
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Office Address
+                </span>
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {companyAddress}
+                </p>
+              </div>
+            )}
+
+            {contactWebsite && (
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Website
+                </span>
+                <a
+                  href={
+                    contactWebsite.startsWith('http')
+                      ? contactWebsite
+                      : `https://${contactWebsite}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs sm:text-sm font-semibold text-indigo-600 hover:underline break-all"
+                >
+                  {contactWebsite}
+                </a>
+              </div>
+            )}
+
+            {(paymentInfo?.accountNumber || paymentInfo?.bankName) && (
+              <div className="pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Bank Transfer Details
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const bankText = `${paymentInfo?.bankName || ''}\nA/C: ${
+                        paymentInfo?.accountNumber || ''
+                      }\nIFSC: ${paymentInfo?.ifscCode || ''}`.trim();
+                      copyText(bankText, 'bank-modal');
+                    }}
+                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                  >
+                    {copiedField === 'bank-modal' ? 'Copied!' : 'Copy Bank Details'}
+                  </button>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs space-y-1 text-slate-800">
+                  {paymentInfo?.bankName && <div>Bank: {paymentInfo.bankName}</div>}
+                  {paymentInfo?.accountNumber && <div>A/C: {paymentInfo.accountNumber}</div>}
+                  {paymentInfo?.ifscCode && <div>IFSC: {paymentInfo.ifscCode}</div>}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

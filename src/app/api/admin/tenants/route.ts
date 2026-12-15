@@ -70,6 +70,8 @@ export async function POST(request: NextRequest) {
 
     // Create preliminary tenant document to obtain its _id for QR naming
     const newTenant = new Tenant({
+      ownerId: data.ownerId || null,
+      billingStatus: data.billingStatus || 'free',
       name: sanitizeText(data.name),
       displayName: sanitizeText(data.displayName || ''),
       contactPhone: sanitizeText(data.contactPhone || ''),

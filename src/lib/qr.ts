@@ -5,6 +5,7 @@ import fs from 'fs';
 import connectDB from '@/lib/db';
 import UploadedFile from '@/models/UploadedFile';
 import { ensureUploadDirs, UPLOADS_BASE_DIR } from './upload';
+import { getBaseUrl } from './domain';
 
 export interface GenerateQrOptions {
   tenantId: string;
@@ -37,8 +38,8 @@ export async function generateTenantQrCode({
 }: GenerateQrOptions): Promise<GenerateQrResult> {
   ensureUploadDirs();
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-  const content = `${baseUrl.replace(/\/$/, '')}/p/${token}`;
+  const baseUrl = getBaseUrl();
+  const content = `${baseUrl}/p/${token}`;
 
   const qrColor = color && /^#([0-9A-F]{3}){1,2}$/i.test(color) ? color : '#000000';
 

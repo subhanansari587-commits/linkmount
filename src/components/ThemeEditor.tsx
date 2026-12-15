@@ -10,6 +10,7 @@ import ConfirmModal from './ConfirmModal';
 interface ThemeEditorProps {
   theme: ITheme;
   onChange: (updatedTheme: ITheme) => void;
+  uploadUrl?: string;
 }
 
 const PRESET_THEMES: { name: string; theme: ITheme }[] = [
@@ -90,7 +91,11 @@ const PRESET_THEMES: { name: string; theme: ITheme }[] = [
   },
 ];
 
-export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
+export default function ThemeEditor({
+  theme,
+  onChange,
+  uploadUrl = '/api/admin/upload',
+}: ThemeEditorProps) {
   const [uploadingDesktop, setUploadingDesktop] = useState(false);
   const [uploadingMobile, setUploadingMobile] = useState(false);
   const [bgToDelete, setBgToDelete] = useState<'desktop' | 'mobile' | null>(null);
@@ -99,10 +104,18 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
   const update = (key: keyof ITheme, val: any) => {
-    onChange({
+    const next: ITheme = {
       ...theme,
       [key]: val,
-    });
+    };
+    if (key === 'bgType') {
+      if (val === 'image') {
+        next.bgColor = 'transparent';
+      } else if (next.bgColor === 'transparent' || !next.bgColor) {
+        next.bgColor = '#0f172a';
+      }
+    }
+    onChange(next);
   };
 
   const handleUploadBg = async (
@@ -130,7 +143,7 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
     }
 
     try {
-      const res = await fetch('/api/admin/upload', {
+      const res = await fetch(uploadUrl, {
         method: 'POST',
         body: formData,
       });
@@ -140,6 +153,7 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
       const updated = {
         ...theme,
         bgType: 'image' as const,
+        bgColor: 'transparent',
         [isDesktop ? 'bgDesktopImage' : 'bgMobileImage']: data.path,
       };
       onChange(updated);
@@ -166,6 +180,9 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
       };
       if (!updated.bgMobileImage && updated.bgType === 'image') {
         updated.bgType = 'solid';
+        if (updated.bgColor === 'transparent' || !updated.bgColor) {
+          updated.bgColor = '#0f172a';
+        }
       }
       onChange(updated);
       toast.info('Desktop background image removed');
@@ -176,6 +193,9 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
       };
       if (!updated.bgDesktopImage && updated.bgType === 'image') {
         updated.bgType = 'solid';
+        if (updated.bgColor === 'transparent' || !updated.bgColor) {
+          updated.bgColor = '#0f172a';
+        }
       }
       onChange(updated);
       toast.info('Mobile background image removed');
@@ -243,11 +263,10 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
               key={item.key}
               type="button"
               onClick={() => update('bgType', item.key)}
-              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer border text-center ${
-                theme.bgType === item.key
+              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer border text-center ${theme.bgType === item.key
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
+                }`}
             >
               {item.label}
             </button>
@@ -455,37 +474,43 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
           </div>
 
           <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl text-xs text-indigo-900 leading-relaxed">
-            💡 <strong>Smart Fallback:</strong> If you only upload one background image (e.g., only mobile or only website), LinkMount will automatically adapt and show it on both screen sizes.
+            💡 <strong>Smart Fallback:</strong> If you only upload one background image (e.g., only mobile or only website), High Profile Cards will automatically adapt and show it on both screen sizes.
           </div>
         </div>
       )}
 
       {/* Colors Section */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Primary Bg / Tint */}
-        <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs">
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">
-            {theme.bgType === 'gradient'
-              ? 'Gradient Start Color'
-              : theme.bgType === 'image'
-              ? 'Background Base/Fallback Tint'
-              : 'Background Color'}
-          </label>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={theme.bgColor || '#0f172a'}
-              onChange={(e) => update('bgColor', e.target.value)}
-              className="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer bg-transparent"
-            />
-            <input
-              type="text"
-              value={theme.bgColor || '#0f172a'}
-              onChange={(e) => update('bgColor', e.target.value)}
-              className="flex-1 px-3 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200 text-slate-900 shadow-xs"
-            />
+        {/* Primary Bg Color (hidden when using background image) */}
+        {theme.bgType !== 'image' && (
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs">
+            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              {theme.bgType === 'gradient' ? 'Gradient Start Color' : 'Background Color'}
+            </label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={
+                  theme.bgColor && theme.bgColor !== 'transparent'
+                    ? theme.bgColor
+                    : '#0f172a'
+                }
+                onChange={(e) => update('bgColor', e.target.value)}
+                className="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer bg-transparent"
+              />
+              <input
+                type="text"
+                value={
+                  theme.bgColor && theme.bgColor !== 'transparent'
+                    ? theme.bgColor
+                    : '#0f172a'
+                }
+                onChange={(e) => update('bgColor', e.target.value)}
+                className="flex-1 px-3 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200 text-slate-900 shadow-xs"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Gradient End Color */}
         {theme.bgType === 'gradient' && (
@@ -589,11 +614,10 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
                 key={style}
                 type="button"
                 onClick={() => update('buttonStyle', style)}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize transition cursor-pointer border ${
-                  theme.buttonStyle === style
+                className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize transition cursor-pointer border ${theme.buttonStyle === style
                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 {style}
               </button>
@@ -616,11 +640,10 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
                 key={r.key}
                 type="button"
                 onClick={() => update('radius', r.key)}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer border ${
-                  theme.radius === r.key
+                className={`py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer border ${theme.radius === r.key
                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 {r.label}
               </button>
@@ -633,9 +656,8 @@ export default function ThemeEditor({ theme, onChange }: ThemeEditorProps) {
       <ConfirmModal
         isOpen={bgToDelete !== null}
         title={bgToDelete === 'desktop' ? 'Remove Desktop Background?' : 'Remove Mobile Background?'}
-        message={`Are you sure you want to remove this ${
-          bgToDelete === 'desktop' ? 'desktop/website' : 'mobile'
-        } background image?`}
+        message={`Are you sure you want to remove this ${bgToDelete === 'desktop' ? 'desktop/website' : 'mobile'
+          } background image?`}
         confirmLabel="Yes, Remove Image"
         cancelLabel="Cancel"
         isDestructive={true}

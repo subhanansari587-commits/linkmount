@@ -19,6 +19,8 @@ interface QrCardProps {
   color: string;
   logoPath?: string;
   isNew?: boolean;
+  apiBase?: string;
+  uploadUrl?: string;
   onColorChange: (newColor: string) => void;
   onLogoChange: (newLogoPath: string) => void;
   onRegenerated?: (updatedQr: { imagePath: string; updatedAt: Date }) => void;
@@ -31,6 +33,8 @@ export default function QrCard({
   color,
   logoPath,
   isNew = false,
+  apiBase = '/api/admin/tenants',
+  uploadUrl = '/api/admin/upload',
   onColorChange,
   onLogoChange,
   onRegenerated,
@@ -57,7 +61,7 @@ export default function QrCard({
     }
 
     try {
-      const res = await fetch('/api/admin/upload', {
+      const res = await fetch(uploadUrl, {
         method: 'POST',
         body: formData,
       });
@@ -84,7 +88,7 @@ export default function QrCard({
     if (!tenantId) return;
     setRegenerating(true);
     try {
-      const res = await fetch(`/api/admin/tenants/${tenantId}/qr`, {
+      const res = await fetch(`${apiBase}/${tenantId}/qr`, {
         method: 'POST',
       });
       const data = await res.json();
@@ -103,7 +107,7 @@ export default function QrCard({
 
   const handleDownload = () => {
     if (!tenantId) return;
-    window.location.href = `/api/admin/tenants/${tenantId}/qr?download=true`;
+    window.location.href = `${apiBase}/${tenantId}/qr?download=true`;
   };
 
   const cacheBust = updatedAt ? new Date(updatedAt).getTime() : Date.now();

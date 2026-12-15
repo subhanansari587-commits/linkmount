@@ -3,8 +3,8 @@ import './globals.css';
 import { Toaster } from 'sonner';
 
 export const metadata: Metadata = {
-  title: 'LinkMount | Multi-Tenant Link Platform',
-  description: 'Enterprise multi-tenant link-in-bio platform with branded QR codes and analytics',
+  title: 'High Profile Cards | F2 Fintech',
+  description: 'Digital business cards, company profiles, branded QR codes, and lead capture by F2 Fintech',
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },

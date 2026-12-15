@@ -55,7 +55,16 @@ export interface ILead {
   createdAt: Date;
 }
 
+export type BillingStatus = 'free' | 'paid' | 'pending_payment';
+
 export interface ITenant extends Document {
+  ownerId?: mongoose.Types.ObjectId | null;
+  billingStatus?: BillingStatus;
+  paidAmount?: number;
+  planKey?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paidAt?: Date | null;
   name: string;
   displayName?: string;
   contactPhone?: string;
@@ -154,6 +163,38 @@ const LeadSchema = new Schema<ILead>(
 
 const TenantSchema = new Schema<ITenant>(
   {
+    ownerId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+    billingStatus: {
+      type: String,
+      enum: ['free', 'paid', 'pending_payment'],
+      default: 'free',
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+    },
+    planKey: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    razorpayOrderId: {
+      type: String,
+      default: '',
+    },
+    razorpayPaymentId: {
+      type: String,
+      default: '',
+    },
+    paidAt: {
+      type: Date,
+      default: null,
+    },
     name: {
       type: String,
       required: true,

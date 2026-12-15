@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
     const tenant = await Tenant.findOne({ token, isActive: true });
-    if (!tenant) {
+    if (!tenant || tenant.billingStatus === 'pending_payment') {
       return NextResponse.json({ error: 'Tenant not found or inactive' }, { status: 404 });
     }
 

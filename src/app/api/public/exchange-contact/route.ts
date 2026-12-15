@@ -18,8 +18,12 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
     const tenant = await Tenant.findOne({ token, isActive: true });
-    if (!tenant) {
+    if (!tenant || tenant.billingStatus === 'pending_payment') {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
+    }
+
+    if (tenant.expiresAt && new Date(tenant.expiresAt) < new Date()) {
+      return NextResponse.json({ error: 'Profile expired' }, { status: 410 });
     }
 
     if (!tenant.leads) {

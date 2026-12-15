@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
-import Settings from '@/models/Settings';
 import Admin from '@/models/Admin';
 import { getServerSession, comparePassword, hashPassword } from '@/lib/auth';
+import { getOrCreateSettings } from '@/lib/pricing';
 import { settingsSchema, changePasswordSchema, sanitizeText } from '@/lib/validators';
 import { deleteUploadedFile } from '@/lib/upload';
 
@@ -16,14 +16,12 @@ export async function GET() {
     }
 
     await connectDB();
-    let settings = await Settings.findOne().lean();
-    if (!settings) {
-      settings = await Settings.create({ siteName: 'LinkMount', defaultQrLogoPath: '' });
-    }
+    const settings = await getOrCreateSettings();
 
     return NextResponse.json({
       siteName: settings.siteName,
       defaultQrLogoPath: settings.defaultQrLogoPath || '',
+      pricingRules: settings.pricingRules || [],
       adminEmail: session.email,
     });
   } catch (error) {
@@ -45,7 +43,6 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     await connectDB();
 
-    // Check if updating password
     if (body.action === 'change-password') {
       const parsed = changePasswordSchema.safeParse(body);
       if (!parsed.success) {
@@ -77,30 +74,52 @@ export async function PUT(request: NextRequest) {
       });
     }
 
-    // Otherwise updating general settings (siteName, defaultQrLogoPath)
     const parsed = settingsSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.format() },
+        { error: parsed.error.issues[0]?.message || 'Validation failed', details: parsed.error.format() },
         { status: 400 }
       );
     }
 
-    let settings = await Settings.findOne();
-    if (!settings) {
-      settings = new Settings({ siteName: 'LinkMount', defaultQrLogoPath: '' });
-    }
-
+    const settings = await getOrCreateSettings();
     const oldLogo = settings.defaultQrLogoPath || '';
     const newLogo = parsed.data.defaultQrLogoPath || '';
 
-    // If logo removed or changed, clean up previous file
     if (oldLogo && oldLogo !== newLogo) {
       await deleteUploadedFile(oldLogo);
     }
 
     settings.siteName = sanitizeText(parsed.data.siteName);
     settings.defaultQrLogoPath = newLogo;
+
+    if (parsed.data.pricingRules) {
+      const seenKeys = new Set<string>();
+      const cleanedRules = [];
+      for (const rule of parsed.data.pricingRules) {
+        if (seenKeys.has(rule.key)) {
+          return NextResponse.json(
+            { error: `Duplicate pricing rule key: "${rule.key}"` },
+            { status: 400 }
+          );
+        }
+        seenKeys.add(rule.key);
+        cleanedRules.push({
+          ...rule,
+          label: sanitizeText(rule.label),
+          description: sanitizeText(rule.description || ''),
+          priceInr: rule.accessMode === 'free' ? 0 : rule.priceInr,
+        });
+      }
+      if (cleanedRules.length === 0) {
+        return NextResponse.json(
+          { error: 'At least one pricing rule is required' },
+          { status: 400 }
+        );
+      }
+      settings.pricingRules = cleanedRules;
+    }
+
     await settings.save();
 
     return NextResponse.json({

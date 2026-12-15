@@ -89,7 +89,7 @@ export default function LivePreview({
       backgroundSize: 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
-      backgroundColor: theme.bgColor || '#0f172a',
+      backgroundColor: 'transparent',
     }
     : theme.bgType === 'gradient'
       ? {
@@ -438,6 +438,14 @@ export default function LivePreview({
                 <p className="leading-snug line-clamp-2">{companyAddress}</p>
               </div>
             )}
+            {companyBio && (
+              <div>
+                <span className="font-bold opacity-60 uppercase tracking-wider text-[8px] block">
+                  About Company
+                </span>
+                <p className="leading-snug line-clamp-3 opacity-90">{companyBio}</p>
+              </div>
+            )}
             {natureOfBusiness && (
               <div>
                 <span className="font-bold opacity-60 uppercase tracking-wider text-[8px] block">
@@ -500,10 +508,12 @@ export default function LivePreview({
 
       {/* Footer watermark inside mockup */}
       <div
-        className="mt-5 text-[9px] opacity-50 font-medium tracking-widest uppercase drop-shadow"
+        className="mt-5 text-[9px] opacity-55 font-medium tracking-widest uppercase drop-shadow flex items-center justify-center gap-1.5"
         style={{ color: theme.textColor || '#ffffff' }}
       >
-        Powered by F2Fintech
+        <span>Powered by F2Fintech</span>
+        <span>•</span>
+        <span className="underline underline-offset-2 font-bold">Create yours</span>
       </div>
     </div>
   );
