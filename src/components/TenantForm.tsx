@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -133,6 +133,11 @@ export default function TenantForm({
   const [isRegeneratingToken, setIsRegeneratingToken] = useState(false);
   const [showRegenerateModal, setShowRegenerateModal] = useState(false);
   const [showRemoveAvatarModal, setShowRemoveAvatarModal] = useState(false);
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [nameError, setNameError] = useState(false);
+
+  const formTopRef = useRef<HTMLDivElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   // Auto-Save State & Timers
   const [autoSaveStatus, setAutoSaveStatus] = useState<
@@ -150,6 +155,122 @@ export default function TenantForm({
   const [activeTab, setActiveTab] = useState<
     'content' | 'business' | 'gallery' | 'leads' | 'theme' | 'qr'
   >('content');
+
+  const tabs = useMemo(() => {
+    const hasContentData = Boolean(
+      name.trim() && (displayName.trim() || bio.trim() || links.length > 0 || avatarPath)
+    );
+    const hasBusinessData = Boolean(
+      contactPhone.trim() ||
+        contactEmail.trim() ||
+        contactWebsite.trim() ||
+        companyName.trim() ||
+        companyAddress.trim() ||
+        companyBio.trim() ||
+        natureOfBusiness.trim() ||
+        gpay.trim() ||
+        paytm.trim() ||
+        phonepe.trim() ||
+        upiId.trim() ||
+        bankName.trim()
+    );
+    const hasThemeChanges =
+      theme.bgType !== 'solid' ||
+      theme.bgColor !== '#0f172a' ||
+      theme.buttonStyle !== 'filled' ||
+      theme.radius !== 'full';
+
+    const list: Array<{
+      id: 'content' | 'business' | 'gallery' | 'leads' | 'theme' | 'qr';
+      label: string;
+      shortLabel: string;
+      completed: boolean;
+      badge?: string;
+    }> = [
+      {
+        id: 'content',
+        label: 'Profile & Links',
+        shortLabel: 'Profile',
+        completed: hasContentData,
+        badge: links.length > 0 ? `${links.length}` : undefined,
+      },
+      {
+        id: 'business',
+        label: 'Business & Payments',
+        shortLabel: 'Business',
+        completed: hasBusinessData,
+      },
+      {
+        id: 'gallery',
+        label: 'Gallery',
+        shortLabel: 'Gallery',
+        completed: gallery.length > 0,
+        badge: gallery.length > 0 ? `${gallery.length}` : undefined,
+      },
+      ...(isEditing
+        ? [
+            {
+              id: 'leads' as const,
+              label: 'Leads',
+              shortLabel: 'Leads',
+              completed: leads.length > 0,
+              badge: leads.length > 0 ? `${leads.length}` : undefined,
+            },
+          ]
+        : []),
+      {
+        id: 'theme',
+        label: 'Theme & Design',
+        shortLabel: 'Theme',
+        completed: hasThemeChanges,
+      },
+      {
+        id: 'qr',
+        label: 'QR & Status',
+        shortLabel: 'QR & Status',
+        completed: Boolean(qrState?.imagePath),
+      },
+    ];
+    return list;
+  }, [
+    isEditing,
+    name,
+    displayName,
+    bio,
+    links.length,
+    avatarPath,
+    contactPhone,
+    contactEmail,
+    contactWebsite,
+    companyName,
+    companyAddress,
+    companyBio,
+    natureOfBusiness,
+    gpay,
+    paytm,
+    phonepe,
+    upiId,
+    bankName,
+    gallery.length,
+    leads.length,
+    theme.bgType,
+    theme.bgColor,
+    theme.buttonStyle,
+    theme.radius,
+    qrState?.imagePath,
+  ]);
+
+  const currentTabIndex = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === activeTab)
+  );
+  const prevTab = currentTabIndex > 0 ? tabs[currentTabIndex - 1] : null;
+  const nextTab = currentTabIndex < tabs.length - 1 ? tabs[currentTabIndex + 1] : null;
+
+  const goToTab = (tabId: 'content' | 'business' | 'gallery' | 'leads' | 'theme' | 'qr') => {
+    setActiveTab(tabId);
+    formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
 
   // Payload constructor
   const getPayload = useCallback(
@@ -464,9 +585,20 @@ export default function TenantForm({
     e.preventDefault();
 
     if (!name.trim()) {
-      toast.error('Internal Page Name is required');
+      setNameError(true);
+      setActiveTab('content');
+      toast.error(
+        mode === 'user'
+          ? 'Please enter a Profile Title / Card Name in Step 1'
+          : 'Internal Identifier is required in Step 1'
+      );
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+        formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
       return;
     }
+    setNameError(false);
 
     // Cancel pending debounced auto-save to avoid race conditions
     if (autoSaveTimerRef.current) {
@@ -544,72 +676,144 @@ export default function TenantForm({
     toast.success('Copied link to clipboard!');
   };
 
+  const previewElement = (
+    <LivePreview
+      name={name}
+      displayName={displayName}
+      contactPhone={contactPhone}
+      contactEmail={contactEmail}
+      contactWebsite={contactWebsite}
+      designation={designation}
+      companyName={companyName}
+      companyAddress={companyAddress}
+      companyBio={companyBio}
+      natureOfBusiness={natureOfBusiness}
+      bio={bio}
+      avatarPath={avatarPath}
+      paymentInfo={{
+        gpay,
+        paytm,
+        phonepe,
+        upiId,
+        bankName,
+        accountNumber,
+        ifscCode,
+      }}
+      gallery={gallery}
+      links={links}
+      theme={theme}
+    />
+  );
+
   return (
-    <div className="relative">
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div ref={formTopRef} className="relative">
+      <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Form Controls Column (7/12 on large screens) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Navigation Tabs & Auto-Save Badge */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
-            <div className="flex space-x-4 sm:space-x-5 text-sm font-semibold overflow-x-auto scrollbar-none pb-0.5">
-              {[
-                { id: 'content', label: '1. Profile & Links' },
-                { id: 'business', label: '2. Business & Payments' },
-                { id: 'gallery', label: `3. Gallery (${gallery.length})` },
-                { id: 'leads', label: `4. Leads (${leads.length})` },
-                { id: 'theme', label: '5. Theme' },
-                { id: 'qr', label: '6. QR & Status' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`pb-3 font-medium transition cursor-pointer border-b-2 -mb-[2px] whitespace-nowrap text-xs sm:text-sm ${
-                    activeTab === tab.id
-                      ? 'border-indigo-600 text-indigo-600 font-bold'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+          {/* Guided Stepper & Progress Header */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                  Step {currentTabIndex + 1} of {tabs.length}
+                </span>
+                <span className="text-xs font-semibold text-slate-700 truncate">
+                  {tabs[currentTabIndex]?.label}
+                </span>
+              </div>
+
+              {/* Auto-Save Indicator (when editing) */}
+              {isEditing && (
+                <div className="flex items-center shrink-0">
+                  {autoSaveStatus === 'saving' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                      <span className="w-2 h-2 border-2 border-indigo-600/30 border-t-indigo-600 rounded-full animate-spin" />
+                      <span>Auto-saving...</span>
+                    </span>
+                  )}
+                  {autoSaveStatus === 'unsaved' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/80">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                      <span>Unsaved...</span>
+                    </span>
+                  )}
+                  {autoSaveStatus === 'saved' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span>Saved {lastSavedTime ? `at ${lastSavedTime}` : ''}</span>
+                    </span>
+                  )}
+                  {autoSaveStatus === 'error' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/80">
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      <span>Auto-save failed</span>
+                    </span>
+                  )}
+                  {autoSaveStatus === 'idle' && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                      <span className="hidden sm:inline">Auto-save active</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Auto-Save Indicator (when editing) */}
-            {isEditing && (
-              <div className="pb-2.5 sm:pb-0 flex items-center shrink-0">
-                {autoSaveStatus === 'saving' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 animate-in fade-in">
-                    <span className="w-2 h-2 border-2 border-indigo-600/30 border-t-indigo-600 rounded-full animate-spin" />
-                    <span>Auto-saving...</span>
-                  </span>
-                )}
-                {autoSaveStatus === 'unsaved' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/80 animate-in fade-in">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Unsaved (saving in 2s)...</span>
-                  </span>
-                )}
-                {autoSaveStatus === 'saved' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 animate-in fade-in">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span>Auto-saved {lastSavedTime ? `at ${lastSavedTime}` : ''}</span>
-                  </span>
-                )}
-                {autoSaveStatus === 'error' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/80 animate-in fade-in">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    <span>Auto-save failed</span>
-                  </span>
-                )}
-                {autoSaveStatus === 'idle' && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                    <span>Auto-save active</span>
-                  </span>
-                )}
-              </div>
-            )}
+            {/* Progress Bar */}
+            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full bg-indigo-600 rounded-full transition-all duration-300"
+                style={{
+                  width: `${Math.round(((currentTabIndex + 1) / tabs.length) * 100)}%`,
+                }}
+              />
+            </div>
+
+            {/* Wrapped Pill Tabs (Always visible, zero hidden overflow) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {tabs.map((tab, idx) => {
+                const isActive = tab.id === activeTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => goToTab(tab.id)}
+                    className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                      isActive
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-600/20'
+                        : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : tab.completed
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200/80 text-slate-600'
+                        }`}
+                      >
+                        {tab.completed && !isActive ? '✓' : idx + 1}
+                      </span>
+                      <span className="text-xs font-semibold truncate">{tab.shortLabel}</span>
+                    </div>
+
+                    {tab.badge && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-white text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* TAB 1: Content & Links */}
@@ -619,21 +823,35 @@ export default function TenantForm({
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-5">
                 <h3 className="text-base font-semibold text-slate-900">Basic Information</h3>
 
-                {/* Internal Name */}
+                {/* Internal Name / Profile Title */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Internal Identifier <span className="text-rose-500">*</span>
+                    {mode === 'user' ? 'Profile Title / Card Name' : 'Internal Identifier'}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    ref={nameInputRef}
                     type="text"
-                    required
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Harpreet Singh - F2 Fintech Card"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none transition shadow-xs"
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (nameError && e.target.value.trim()) setNameError(false);
+                    }}
+                    placeholder={
+                      mode === 'user'
+                        ? 'e.g. Dr. Aarav Sharma — Clinic Card'
+                        : 'e.g. Harpreet Singh - F2 Fintech Card'
+                    }
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border text-slate-900 placeholder-slate-400 text-sm focus:bg-white focus:outline-none transition shadow-xs ${
+                      nameError
+                        ? 'border-rose-500 ring-2 ring-rose-500/20'
+                        : 'border-slate-200 focus:border-indigo-500'
+                    }`}
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Internal title visible on your admin dashboard.
+                    {mode === 'user'
+                      ? 'Used to identify this card on your dashboard.'
+                      : 'Internal title visible on your admin dashboard.'}
                   </p>
                 </div>
 
@@ -1357,68 +1575,115 @@ export default function TenantForm({
             </div>
           )}
 
-          {/* Form Submit Footer */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => router.push(dashboardPath)}
-              className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 transition cursor-pointer shadow-xs"
-            >
-              Cancel
-            </button>
+          {/* Form Guided Footer */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => router.push(dashboardPath)}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-600 transition cursor-pointer"
+              >
+                Cancel
+              </button>
 
-            <div className="flex items-center gap-3">
+              {prevTab && (
+                <button
+                  type="button"
+                  onClick={() => goToTab(prevTab.id)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-800 transition cursor-pointer"
+                >
+                  ← Back
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 flex-wrap">
               {isEditing && autoSaveStatus === 'saved' && (
                 <span className="text-xs text-slate-500 hidden sm:inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>All changes auto-saved</span>
+                  <span>Auto-saved</span>
                 </span>
               )}
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-400 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition flex items-center gap-2 cursor-pointer active:scale-95"
-              >
-                {isSubmitting && (
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                )}
-                <span>{isEditing ? 'Save Changes' : 'Create Digital Card'}</span>
-              </button>
+              {nextTab ? (
+                <>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-xs sm:text-sm font-semibold text-slate-800 transition flex items-center gap-2 cursor-pointer"
+                  >
+                    {isSubmitting && (
+                      <span className="w-3.5 h-3.5 border-2 border-slate-400/40 border-t-slate-700 rounded-full animate-spin" />
+                    )}
+                    <span>{isEditing ? 'Save Now' : 'Finish & Save'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => goToTab(nextTab.id)}
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition cursor-pointer active:scale-95"
+                  >
+                    Next: {nextTab.shortLabel} →
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-400 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition flex items-center gap-2 cursor-pointer active:scale-95"
+                >
+                  {isSubmitting && (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  )}
+                  <span>{isEditing ? 'Save Changes' : 'Create Digital Card'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
 
         {/* Live Preview Column (5/12 on large screens) */}
-        <div className="lg:col-span-5 flex justify-center">
-          <LivePreview
-            name={name}
-            displayName={displayName}
-            contactPhone={contactPhone}
-            contactEmail={contactEmail}
-            contactWebsite={contactWebsite}
-            designation={designation}
-            companyName={companyName}
-            companyAddress={companyAddress}
-            companyBio={companyBio}
-            natureOfBusiness={natureOfBusiness}
-            bio={bio}
-            avatarPath={avatarPath}
-            paymentInfo={{
-              gpay,
-              paytm,
-              phonepe,
-              upiId,
-              bankName,
-              accountNumber,
-              ifscCode,
-            }}
-            gallery={gallery}
-            links={links}
-            theme={theme}
-          />
+        <div className="hidden lg:flex lg:col-span-5 justify-center">
+          {previewElement}
         </div>
       </form>
+
+      {/* Mobile Floating Live Preview Button */}
+      <button
+        type="button"
+        onClick={() => setShowMobilePreview(true)}
+        className="lg:hidden fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xl shadow-slate-900/30 border border-white/15 cursor-pointer active:scale-95 transition"
+      >
+        <HugeiconsIcon icon={EyeIcon} size={16} />
+        <span>Live Preview</span>
+      </button>
+
+      {/* Mobile Live Preview Modal */}
+      {showMobilePreview && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-start p-4 overflow-y-auto animate-in fade-in duration-150"
+          onClick={() => setShowMobilePreview(false)}
+        >
+          <div
+            className="w-full max-w-md flex items-center justify-between mb-3 pt-1"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-xs font-bold text-white uppercase tracking-wider">
+              Live Card Preview
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowMobilePreview(false)}
+              className="px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow cursor-pointer"
+            >
+              ✕ Close
+            </button>
+          </div>
+          <div onClick={(e) => e.stopPropagation()} className="pb-8">
+            {previewElement}
+          </div>
+        </div>
+      )}
 
       {/* Confirm Regenerate Token Modal */}
       <ConfirmModal
