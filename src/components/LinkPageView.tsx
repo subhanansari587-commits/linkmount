@@ -280,6 +280,37 @@ export default function LinkPageView({
       className="relative min-h-screen w-full flex flex-col items-center justify-between p-5 sm:p-10 select-none transition-colors duration-300"
       style={!hasImage ? bgFallbackStyle : { backgroundColor: 'transparent' }}
     >
+      {/* Top-Left Floating Create Yours? Button */}
+      <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20">
+        <a
+          href="/register"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Create your own High Profile Card"
+          className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 backdrop-blur-md transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg text-[11px] sm:text-xs font-semibold cursor-pointer"
+          style={{
+            backgroundColor: theme.buttonColor ? `${theme.buttonColor}26` : 'rgba(255, 255, 255, 0.18)',
+            border: '1px solid rgba(255, 255, 255, 0.25)',
+            color: theme.textColor || '#ffffff',
+          }}
+          title="Create your own profile"
+        >
+          <svg
+            className="w-3.5 h-3.5 shrink-0 drop-shadow"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Create yours?</span>
+        </a>
+      </div>
+
       {/* Top-Right Floating Share Button */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
         <button

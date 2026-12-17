@@ -159,6 +159,20 @@ export default function LivePreview({
 
   const renderCardContent = (isMobileView: boolean) => (
     <div className={`relative z-10 w-full flex flex-col items-center flex-1 ${isMobileView ? '' : 'max-w-[340px]'}`}>
+      {/* Create yours? pill in top left */}
+      <div className="absolute -top-1.5 left-0">
+        <div
+          className="h-7 px-2.5 rounded-full inline-flex items-center gap-1 backdrop-blur-md shadow-xs text-[9px] font-semibold"
+          style={{
+            backgroundColor: theme.buttonColor ? `${theme.buttonColor}26` : 'rgba(255, 255, 255, 0.18)',
+            border: '1px solid rgba(255, 255, 255, 0.25)',
+            color: theme.textColor || '#ffffff',
+          }}
+        >
+          <span>+ Create yours?</span>
+        </div>
+      </div>
+
       {/* Share Icon in top right */}
       <div className="absolute -top-1.5 right-0">
         <div
